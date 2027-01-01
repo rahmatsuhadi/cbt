@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libzip-dev \
     libxml2-dev \
     libonig-dev \
+    libicu-dev  \
     zip \
     unzip \
     curl \
