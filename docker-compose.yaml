@@ -1,0 +1,74 @@
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      - DB_HOST=db
+      - DB_NAME=${DB_NAME:-garudacbt}
+      - DB_USER=${DB_USER:-garudacbt}
+      - DB_PASS=${DB_PASSWORD:?DB_PASSWORD wajib diset di Coolify}
+      - FORCE_DB_CONFIG=false
+      - CI_ENV=production
+    volumes:
+      - uploads_data:/var/www/html/uploads
+      - backups_data:/var/www/html/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - garuda_net
+
+  db:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM mariadb:10.11
+        COPY assets/app/db/master.sql /docker-entrypoint-initdb.d/01-master.sql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD wajib diset di Coolify}
+      MYSQL_DATABASE: ${DB_NAME:-garudacbt}
+      MYSQL_USER: ${DB_USER:-garudacbt}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD wajib diset di Coolify}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_connections=500
+      - --innodb_buffer_pool_size=512M
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - garuda_net
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    restart: unless-stopped
+    expose:
+      - "80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 128M
+    depends_on:
+      - db
+    networks:
+      - garuda_net
+
+volumes:
+  db_data:
+  uploads_data:
+  backups_data:
+
+networks:
+  garuda_net:
+    driver: bridge
